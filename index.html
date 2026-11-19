@@ -773,7 +773,7 @@ const NAMES = {
   F9:'Frontier Airlines',
   RJ:'Royal Jordanian',
   AR:'Aerolineas Argentinas', FI:'Icelandair', KL:'KLM',
-  N3:'Volaris El Salvador', KAY:'K5 Aviation',
+  N3:'Volaris El Salvador', KAY:'K5 Aviation', N8:'National Airlines',
 };
 const AIRLINE_COLORS = {
   AA:'#C0C0C0', AC:'#D82F2E', AF:'#002157', AM:'#FFC99B',
@@ -786,7 +786,7 @@ const AIRLINE_COLORS = {
   UA:'#6583FD', VB:'#74CC04', Y4:'#C77EB6', XP:'#502E90',
   CM:'#00205B', LA:'#E5002B',
   AR:'#EDA97C', FI:'#91F5E1', KL:'#049CDC',
-  N3:'#8CC43C', KAY:'#1B4F72',
+  N3:'#8CC43C', KAY:'#1B4F72', N8:'#4657B5',
 };
 
 function contrastColor(hex) {
@@ -897,6 +897,11 @@ function entryTimeMs(e) {
   const from = new Date(`${briefingData.dateFrom}T${currentTimeFrom || '00:00'}:00`).getTime();
   if (t < from && briefingData.dateTo) t = new Date(`${briefingData.dateTo}T${hh}:${m[2]}:00`).getTime();
   return t;
+}
+// Entries restored from saved state can still carry a stale name (the bare code,
+// from before the carrier was added to NAMES). Re-derive it from NAMES.
+function refreshAirlineName(e) {
+  if (e && NAMES[e.iata] && (!e.airline || e.airline === e.iata)) e.airline = NAMES[e.iata];
 }
 function sortHardstandList(list) {
   list.sort((a, b) => entryTimeMs(a) - entryTimeMs(b));
@@ -1765,7 +1770,7 @@ async function silentRefresh() {
     }
 
     // Auto-pick the live Stand/Gate for manually-added flights (terminal + hardstand copies)
-    [...newData.terminal, ...newData.hardstand].forEach(applyLiveStandGate);
+    [...newData.terminal, ...newData.hardstand].forEach(e => { refreshAirlineName(e); applyLiveStandGate(e); });
 
     // Gate/Stand change detection is USER-DRIVEN ONLY.
     // silentRefresh does NOT touch _gateStandTracker — the tracker is only
@@ -2101,7 +2106,7 @@ async function loadOps() {
     }
 
     // Auto-pick the live Stand/Gate for manually-added flights (terminal + hardstand copies)
-    [...briefingData.terminal, ...briefingData.hardstand].forEach(applyLiveStandGate);
+    [...briefingData.terminal, ...briefingData.hardstand].forEach(e => { refreshAirlineName(e); applyLiveStandGate(e); });
 
     // Gate/Stand change detection — USER mode: reset TTL on change, otherwise
     // decrement. On a clean pull (New Briefing), wipe the tracker first so no
@@ -3152,7 +3157,9 @@ function addManualFlight() {
   // ("9E1234" -> "9E") fall back to the first two characters so carriers
   // with numeric-leading codes don't end up with a blank iata.
   const fnumForIata = arrFnum || depFnum;
-  const iata = (fnumForIata.match(/^[A-Z]+/) || [fnumForIata.slice(0, 2)])[0];
+  const iata = (NAMES[fnumForIata.slice(0, 2)] || AIRLINE_COLORS[fnumForIata.slice(0, 2)])
+    ? fnumForIata.slice(0, 2)
+    : (fnumForIata.match(/^[A-Z]+/) || [fnumForIata.slice(0, 2)])[0];
   if (!briefingData) { alert('Load a briefing first.'); return; }
 
   if (mfEditTarget) {
