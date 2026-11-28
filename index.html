@@ -85,6 +85,8 @@ html,body{max-width:100%;overflow-x:hidden}
 .hdr-menu>.hdr-menu-toggle{background:var(--surface-alt,#eee);color:var(--text-1,#1a1a1a);border:1px solid var(--border);font-family:var(--sans);font-size:.8rem;font-weight:700;padding:8px 13px;border-radius:6px;cursor:pointer;white-space:nowrap}
 .hdr-menu>.hdr-menu-toggle.hdr-menu-toggle-purple{background:#9013FE;color:#fff;border-color:#9013FE}
 .hdr-menu>.hdr-menu-toggle.hdr-menu-toggle-purple:hover{background:#7A0FDB}
+.hdr-menu>.hdr-menu-toggle.btn-gadgets{background:#7CB342;color:#1a1a1a;border:none;font-size:.75rem;letter-spacing:.03em;text-transform:uppercase}
+.hdr-menu>.hdr-menu-toggle.btn-gadgets:hover{filter:brightness(1.12)}
 .hdr-menu-dropdown{display:none;position:absolute;top:calc(100% + 4px);left:0;min-width:170px;background:var(--surface);border:1px solid var(--border);border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.2);z-index:500;overflow:hidden}
 .hdr-menu-dropdown.open{display:block}
 .hdr-menu-dropdown button{display:block;width:100%;text-align:left;padding:9px 14px;font-family:var(--sans);font-size:.8rem;font-weight:600;border:none;cursor:pointer;white-space:nowrap;background:var(--surface);color:var(--text-1,#1a1a1a)}
@@ -317,6 +319,18 @@ tr.canceled td.cell-intl{color:var(--red) !important}
     <button id="btnBusBoard" class="btn btn-busneeded" onclick="publishToBusBoard()" disabled title="Publish the hardstand list to BusBoard now (also publishes automatically)">📡 BusBoard</button>
     <span id="busBoardStatus" style="font-size:.72rem;color:var(--text-3,#888);align-self:center"></span>
     <button id="btnEquip" class="btn btn-equip" onclick="window.open('equipment_email.html','_blank')" title="Email request to move equipment">🔧 EQUIP</button>
+    <div class="hdr-menu">
+      <button class="hdr-menu-toggle btn-gadgets" id="btnGateGadgets" onclick="toggleHdrMenu(event,'gateGadgetsMenu')">🧰 Gate Gadgets ▾</button>
+      <div class="hdr-menu-dropdown" id="gateGadgetsMenu">
+        <button onclick="window.open('https://dfwbusboard.netlify.app','_blank','noopener')" title="Open BusBoard">BusBoard</button>
+        <button onclick="window.open('https://dfwgatekeeper.netlify.app','_blank','noopener')" title="Open GateKeeper">GateKeeper</button>
+        <button onclick="window.open('https://gateplots.netlify.app','_blank','noopener')" title="Open Gate Plots">Gate Plots</button>
+        <button onclick="window.open('https://dfwoag.netlify.app','_blank','noopener')" title="Open OAG Schedules">OAG Schedules</button>
+        <button onclick="window.open('https://dfwpadboard.netlify.app','_blank','noopener')" title="Open PadBoard">PadBoard</button>
+        <button onclick="window.open('https://dfwramprate.netlify.app','_blank','noopener')" title="Open RampRate">RampRate</button>
+        <button onclick="window.open('https://tailtag.netlify.app','_blank','noopener')" title="Open TailTag">TailTag</button>
+      </div>
+    </div>
     <div style="margin-left:auto"></div>
     <div class="btn btn-alerts" id="btnAlerts" style="padding:0;background:#C0392B">
       <button style="background:none;border:none;color:#fff;font-family:var(--sans);font-size:.75rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:8px 13px;cursor:pointer;white-space:nowrap;width:100%" onclick="toggleAlertsDropdown(event)">🚨 Alerts ▾</button>
