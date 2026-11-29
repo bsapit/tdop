@@ -76,6 +76,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .btn-seesay{background:#1565C0}
 .btn-busneeded{background:var(--teal);color:#fff;border:none}
 .btn-equip{background:var(--gold);color:#1a1a1a;border:none}
+.btn-tows{background:#6D4C41;color:#fff;border:none}
 .btn-alerts{background:#C0392B;color:#fff;position:relative}
 .btn-alerts-dropdown{display:none;position:absolute;top:calc(100% + 4px);right:0;min-width:130px;background:var(--surface);border:1px solid var(--border);border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.2);z-index:500;overflow:hidden}
 .btn-alerts-dropdown.open{display:block}
@@ -239,6 +240,14 @@ tr.canceled td.cell-intl{color:var(--red) !important}
 .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:flex;align-items:center;justify-content:center}
 .modal-box{background:var(--modal-bg);border:1px solid var(--border);border-radius:10px;padding:22px;width:320px;box-shadow:0 6px 28px rgba(0,0,0,.3)}
 .modal-box h3{font-size:1rem;font-weight:700;color:var(--orange);margin-bottom:14px}
+.tow-air{border:1px solid var(--border);border-radius:8px;margin-bottom:10px;overflow:hidden}
+.tow-air-hd{display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--surface-alt);font-weight:700;font-size:.82rem}
+.tow-air-hd .tow-n{font-weight:600;font-size:.7rem;color:var(--text-3)}
+.tow-tbl{width:100%;border-collapse:collapse;font-size:.78rem}
+.tow-tbl th{font-size:.64rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);text-align:left;padding:4px 8px;border-bottom:1px solid var(--border)}
+.tow-tbl td{padding:5px 8px;border-bottom:1px solid var(--border);font-family:var(--mono)}
+.tow-tbl tr:last-child td{border-bottom:none}
+.tow-tbl tr.tow-done td{opacity:.5}
 .modal-field{margin-bottom:12px}
 .modal-field label{display:block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-2);margin-bottom:4px}
 .modal-field input,.modal-field select{font-family:var(--mono);font-size:.9rem;width:100%;border:1px solid var(--modal-bd);border-radius:5px;padding:7px 9px;outline:none;color:var(--text-1);background:var(--surface-alt);box-sizing:border-box}
@@ -319,10 +328,12 @@ tr.canceled td.cell-intl{color:var(--red) !important}
     <button id="btnBusBoard" class="btn btn-busneeded" onclick="publishToBusBoard()" disabled title="Publish the hardstand list to BusBoard now (also publishes automatically)">📡 BusBoard</button>
     <span id="busBoardStatus" style="font-size:.72rem;color:var(--text-3,#888);align-self:center"></span>
     <button id="btnEquip" class="btn btn-equip" onclick="window.open('equipment_email.html','_blank')" title="Email request to move equipment">🔧 EQUIP</button>
+    <button id="btnTows" class="btn btn-tows" onclick="openTowsModal()" title="Planned tows by airline — copy an email per ground handler">🚜 TOWS</button>
     <div class="hdr-menu">
       <button class="hdr-menu-toggle btn-gadgets" id="btnGateGadgets" onclick="toggleHdrMenu(event,'gateGadgetsMenu')">🧰 Gate Gadgets ▾</button>
       <div class="hdr-menu-dropdown" id="gateGadgetsMenu">
         <button onclick="window.open('https://dfwbusboard.netlify.app','_blank','noopener')" title="Open BusBoard">BusBoard</button>
+        <button onclick="window.open('https://dfwflightinfo.netlify.app','_blank','noopener')" title="Open Flight Info">Flight Info</button>
         <button onclick="window.open('https://dfwgatekeeper.netlify.app','_blank','noopener')" title="Open GateKeeper">GateKeeper</button>
         <button onclick="window.open('https://gateplots.netlify.app','_blank','noopener')" title="Open Gate Plots">Gate Plots</button>
         <button onclick="window.open('https://dfwoag.netlify.app','_blank','noopener')" title="Open OAG Schedules">OAG Schedules</button>
@@ -570,6 +581,21 @@ tr.canceled td.cell-intl{color:var(--red) !important}
     <div id="teamsPostStatus" style="font-size:.78rem;color:var(--text-2);min-height:18px;margin-bottom:8px"></div>
     <div class="modal-actions">
       <button class="btn" style="background:var(--text-3)" onclick="hideTeamsModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── TOWS MODAL ── -->
+<div class="modal-backdrop" id="towsModal" style="display:none" onclick="if(event.target===this)closeTowsModal()">
+  <div class="modal-box" style="width:720px;max-width:96vw;max-height:88vh;display:flex;flex-direction:column">
+    <h3>🚜 Planned Tows</h3>
+    <p style="font-size:.78rem;color:var(--text-2);margin-bottom:8px">Tick the tows to include, then copy one email per airline and paste it into your message to that ground handler.</p>
+    <label style="font-size:.78rem;color:var(--text-2);display:flex;align-items:center;gap:6px;margin-bottom:10px;cursor:pointer">
+      <input type="checkbox" id="towsHideDone" checked onchange="renderTowsModal()"> Hide tows already completed (tow-on time passed)
+    </label>
+    <div id="towsBody" style="overflow-y:auto;flex:1;min-height:80px"></div>
+    <div class="modal-actions">
+      <button class="btn" style="background:var(--text-3)" onclick="closeTowsModal()">Close</button>
     </div>
   </div>
 </div>
@@ -1432,6 +1458,7 @@ function kvBuildState() {
     inputs:   { ...inputs, ...checks },
     manualFlights,
     promotedHardstand,
+    demotedHardstand: Object.keys(_hsDemoted),
     // Gate/Stand change tracker — last-known values + TTL counter per flight.
     // Persisted so the "⚠ Gate/Pad Changed" countdown survives page refreshes.
     gateStandTracker: _gateStandTracker,
@@ -1494,7 +1521,7 @@ async function paxBinSync() {
 // Excludes timestamps and the gate-change tracker so unchanged state is never re-written.
 let _kvLastSavedHash = null;
 function _kvHash(st) {
-  return JSON.stringify([st.dateFrom, st.dateTo, st.timeFrom, st.timeTo, st.inputs, st.manualFlights, st.promotedHardstand]);
+  return JSON.stringify([st.dateFrom, st.dateTo, st.timeFrom, st.timeTo, st.inputs, st.manualFlights, st.promotedHardstand, st.demotedHardstand]);
 }
 
 async function kvSave({ silent = false, onlyIfChanged = false } = {}) {
@@ -1506,14 +1533,15 @@ async function kvSave({ silent = false, onlyIfChanged = false } = {}) {
   const saveBtn = document.getElementById('btnSave');
   if (!silent && saveBtn) { saveBtn.textContent = '⌛ Saving…'; saveBtn.disabled = true; }
   try {
-    const state = kvBuildState();
+    const localState = kvBuildState();
+    const state = await kvMergeRemoteHardstand(localState);
     await fetch(KV_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(state),
     });
     _kvLastSavedAt = state.savedAt;   // track what we just saved
-    _kvLastSavedHash = _kvHash(state);
+    _kvLastSavedHash = _kvHash(localState);
     const t = new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:true});
     const el  = document.getElementById('saveIndicator');
     const clr = document.getElementById('btnClearState');
@@ -1577,6 +1605,8 @@ async function kvApplyState(state) {
   document.getElementById('timeFrom').value = state.timeFrom || '04:30';
   document.getElementById('timeTo').value   = state.timeTo   || '02:00';
   window._kvPendingManual = state.manualFlights || [];
+  _hsDemoted = {};
+  (state.demotedHardstand || []).forEach(k => { _hsDemoted[k] = Date.now(); });
   window._kvPendingPromotedHS = state.promotedHardstand || [];
   window._kvPendingInputs = state.inputs || {};
   // Restore the gate/stand change tracker so the badge countdown survives
@@ -1613,6 +1643,7 @@ async function nuclearClear() {
   _hsRecentlyLeft          = {};
   window._kvPendingInputs  = {};
   window._kvPendingManual  = [];
+  _hsDemoted               = {};
 
   // 3. Wipe KV with a sentinel that has no dateFrom — kvLoad() will return null
   try {
@@ -1694,6 +1725,7 @@ async function startupNew() {
   _userInputs   = {};
   window._kvPendingInputs = {};
   window._kvPendingManual = [];
+  _hsDemoted    = {};
   // Wipe KV so nothing can sync back
   try {
     await fetch(KV_URL, {
@@ -1750,6 +1782,78 @@ function startAutoRefresh() {
   }, AUTO_REFRESH_INTERVAL);
 }
 
+// ── PROMOTED HARDSTAND ("Make Hardstand") PERSISTENCE HELPERS ───────────────
+// _hsDemoted holds tombstones for promotions that were reversed, so a stale
+// copy of the promoted list on another machine can't resurrect them.
+let _hsDemoted = {};
+function _hsKey(e) { return `${e.iata}|${e.arrFlight||''}|${e.depFlight||''}`; }
+
+// Add promoted entries to freshly-built briefing data (and re-flag their
+// terminal mirror, which a fresh API pull rebuilds without the flag).
+// Returns true if anything was added/changed.
+function injectPromotedHardstand(data, list) {
+  if (!data || !Array.isArray(data.hardstand) || !Array.isArray(list) || !list.length) return false;
+  let changed = false;
+  list.forEach(ph => {
+    if (!ph || _hsDemoted[_hsKey(ph)]) return;
+    const k = _hsKey(ph);
+    if (!data.hardstand.some(h => _hsKey(h) === k)) { data.hardstand.push({...ph}); changed = true; }
+    if (Array.isArray(data.terminal)) {
+      const ti = data.terminal.findIndex(t => _hsKey(t) === k);
+      if (ti !== -1 && !data.terminal[ti].isHardstand) {
+        const t = data.terminal[ti];
+        data.terminal[ti] = {
+          ...t,
+          arrStand: t.arrFlight ? (ph.arrStand || ph.stand || t.arrStand) : t.arrStand,
+          depStand: t.depFlight ? (ph.depStand || ph.stand || t.depStand) : t.depStand,
+          stand: ph.stand || t.stand,
+          isHardstand: true,
+          promoted: true,
+        };
+        changed = true;
+      }
+    }
+  });
+  if (changed) sortHardstandList(data.hardstand);
+  return changed;
+}
+
+// Live-sync: take on promotions / demotions saved by another session.
+function syncPromotedHardstand(remote) {
+  if (!briefingData || !Array.isArray(briefingData.hardstand)) return false;
+  let changed = false;
+  (remote.demotedHardstand || []).forEach(k => {
+    if (!_hsDemoted[k]) _hsDemoted[k] = Date.now();
+  });
+  const before = briefingData.hardstand.length;
+  briefingData.hardstand = briefingData.hardstand.filter(h => !(h.promoted && _hsDemoted[_hsKey(h)]));
+  if (briefingData.hardstand.length !== before) changed = true;
+  (briefingData.terminal || []).forEach((t, i) => {
+    if (t.promoted && _hsDemoted[_hsKey(t)]) {
+      briefingData.terminal[i] = { ...t, isHardstand: false, promoted: false };
+      changed = true;
+    }
+  });
+  if (injectPromotedHardstand(briefingData, remote.promotedHardstand)) changed = true;
+  return changed;
+}
+
+// Before writing to KV, fold in what other sessions have already saved so a
+// save from a machine that hasn't synced yet can't wipe their promotions.
+async function kvMergeRemoteHardstand(state) {
+  try {
+    const remote = await kvLoad();
+    if (!remote || remote.dateFrom !== state.dateFrom) return state;
+    const demoted = new Set([...(state.demotedHardstand || []), ...(remote.demotedHardstand || [])]);
+    const byKey = new Map();
+    [...(remote.promotedHardstand || []), ...(state.promotedHardstand || [])].forEach(e => {
+      const k = _hsKey(e);
+      if (!demoted.has(k)) byKey.set(k, e);
+    });
+    return { ...state, promotedHardstand: [...byKey.values()], demotedHardstand: [...demoted] };
+  } catch (e) { return state; }
+}
+
 async function silentRefresh() {
   const dateFrom = document.getElementById('dateFrom').value;
   const dateTo   = document.getElementById('dateTo').value || dateFrom;
@@ -1770,18 +1874,7 @@ async function silentRefresh() {
       newData.terminal.sort((a,b) => (a.arrTime||a.depTime||'').localeCompare(b.arrTime||b.depTime||''));
     }
     // Re-inject promoted hardstand entries so they survive silent refreshes.
-    const promotedHSEntries = (briefingData?.hardstand || []).filter(e => e.promoted);
-    if (promotedHSEntries.length) {
-      promotedHSEntries.forEach(ph => {
-        const already = newData.hardstand.some(h =>
-          h.iata === ph.iata &&
-          (h.arrFlight||'') === (ph.arrFlight||'') &&
-          (h.depFlight||'') === (ph.depFlight||'')
-        );
-        if (!already) newData.hardstand.push(ph);
-      });
-      sortHardstandList(newData.hardstand);
-    }
+    injectPromotedHardstand(newData, (briefingData?.hardstand || []).filter(e => e.promoted));
 
     // Auto-pick the live Stand/Gate for manually-added flights (terminal + hardstand copies)
     [...newData.terminal, ...newData.hardstand].forEach(e => { refreshAirlineName(e); applyLiveStandGate(e); });
@@ -1887,6 +1980,13 @@ function startLiveSync() {
 
     if (remoteTime > localTime + 2000) {  // 2s grace to avoid self-trigger
       _kvLastSavedAt = remote.savedAt;
+      if (syncPromotedHardstand(remote)) {
+        // Another session promoted/demoted a flight — re-render, keeping inputs.
+        Object.assign(_userInputs, remote.inputs || {});
+        const snap = snapshotInputs();
+        renderBriefing(briefingData, briefingData.dateFrom, briefingData.dateTo, currentTimeFrom, currentTimeTo);
+        restoreInputs(snap);
+      }
       applySyncedInputs(remote.inputs || {});
       _kvLastSavedHash = _kvHash(kvBuildState());
       showSyncBadge(remote.savedAt);
@@ -1937,6 +2037,7 @@ function scheduleNightlyReset() {
     _cleanPull              = true;
     window._kvPendingInputs = {};
     window._kvPendingManual = [];
+    _hsDemoted              = {};
 
     // Reset date/time fields to fresh-day defaults
     const todayStr = new Date().toISOString().substring(0, 10);
@@ -2101,23 +2202,12 @@ async function loadOps() {
     window._kvPendingManual = [];
     // Re-inject promoted hardstand entries (created via "Make Hardstand") that
     // are not already present in the freshly-fetched hardstand list.
-    // NOTE: read the KV-restored list BEFORE clearing it — clearing first made
-    // promoted hardstand flights vanish from F-Hardstand Operations on reload.
+    // NOTE: read the KV-restored list BEFORE clearing it.
     const promotedHS = (inputSnap.__promotedHardstand || []).length
       ? inputSnap.__promotedHardstand
       : (window._kvPendingPromotedHS || []);
     window._kvPendingPromotedHS = [];
-    if (promotedHS.length) {
-      promotedHS.forEach(ph => {
-        const already = briefingData.hardstand.some(h =>
-          h.iata === ph.iata &&
-          (h.arrFlight||'') === (ph.arrFlight||'') &&
-          (h.depFlight||'') === (ph.depFlight||'')
-        );
-        if (!already) briefingData.hardstand.push(ph);
-      });
-      sortHardstandList(briefingData.hardstand);
-    }
+    injectPromotedHardstand(briefingData, promotedHS);
 
     // Auto-pick the live Stand/Gate for manually-added flights (terminal + hardstand copies)
     [...briefingData.terminal, ...briefingData.hardstand].forEach(e => { refreshAirlineName(e); applyLiveStandGate(e); });
@@ -3849,6 +3939,7 @@ function promoteTerminalToHardstand(iata, arrFlight, depFlight) {
     promoted: true,
     manual:   term.manual || false,
   };
+  delete _hsDemoted[_hsKey(hsEntry)];
   briefingData.hardstand.push(hsEntry);
   sortHardstandList(briefingData.hardstand);
 
@@ -3888,6 +3979,7 @@ function demoteHardstand(iata, arrFlight, depFlight) {
   const label = `${briefingData.hardstand[hsIdx].airline || iata} ${arrFlight || depFlight}`;
   if (!confirm(`Remove ${label} from Hardstand Operations?\n\nUse this once the flight has actually been gated — it will revert to a normal Terminal D flight and won't be re-added on refresh.`)) return;
 
+  _hsDemoted[_hsKey(briefingData.hardstand[hsIdx])] = Date.now();
   briefingData.hardstand.splice(hsIdx, 1);
 
   if (Array.isArray(briefingData.terminal)) {
@@ -5183,6 +5275,165 @@ function runTrafficExport(winFrom, winTo) {
 }
 
 
+
+// ── TOWS: planned-tow list + per-airline email ──────────────────────────────
+// Built from the raw API turns (lastRawTurns) because the briefing entries lose
+// arrival/departure stands when a turn is split between hardstand and terminal.
+// Only flights that are actually in the current briefing are listed, and a tow
+// is dropped if either leg is marked cancelled.
+let _towsList = [];
+let _towsChecked = {};   // key -> false when unticked (default ticked)
+
+function buildTowList() {
+  if (!briefingData) return [];
+  const inBriefing = new Set();
+  [...(briefingData.terminal || []), ...(briefingData.hardstand || [])].forEach(e => {
+    if (e.arrFlight) inBriefing.add(e.arrFlight);
+    if (e.depFlight) inBriefing.add(e.depFlight);
+  });
+  const dk  = document.getElementById('dateFrom')?.value || briefingData.dateFrom || '';
+  const now = new Date();
+  const out = [];
+  (lastRawTurns || []).forEach(turn => {
+    const arr = turn.arrivalFlight || {};
+    const dep = turn.departureFlight || {};
+    const arrAl = arr.airline || '', depAl = dep.airline || '';
+    const iata  = arrAl || depAl;
+    if (!iata) return;
+    const arrFlight = arr.flightNumber ? `${arrAl}${String(arr.flightNumber).replace(new RegExp('^' + arrAl, 'i'), '')}` : '';
+    const depFlight = dep.flightNumber ? `${depAl}${String(dep.flightNumber).replace(new RegExp('^' + depAl, 'i'), '')}` : '';
+    if (!(arrFlight && inBriefing.has(arrFlight)) && !(depFlight && inBriefing.has(depFlight))) return;
+    if (arrFlight && getChk(`cancel_${iata}_${arrFlight}`)) return;
+    if (depFlight && getChk(`cancel_${iata}_${depFlight}`)) return;
+
+    const arrStand  = (turn.arrivalStand   || {}).name || '';
+    const depStand  = (turn.departureStand || {}).name || '';
+    const idleStand = (turn.idleStand      || {}).name || '';
+    const info = getTowInfo({
+      numberOfTowings: turn.numberOfTowings || 0,
+      arrStand, idleStand, depStand,
+      tow1StartTime: turn.tow1StartTime || '',
+      tow2StartTime: turn.tow2StartTime || '',
+    });
+    if (!info) return;
+    const offIso = String(turn.tow1StartTime || ''), onIso = String(turn.tow2StartTime || '');
+    const plus = (iso) => (iso.slice(0, 10) > dk && dk) ? ' (+1)' : '';
+    const endIso = onIso || offIso;
+    const endD = endIso ? new Date(endIso.slice(0, 16)) : null;
+    out.push({
+      key: `${iata}|${arrFlight}|${depFlight}`,
+      iata, airline: NAMES[iata] || iata,
+      arrFlight, depFlight, arrStand, idleStand, depStand,
+      depGate: normalizeGate((turn.departureGate || {}).name || ''),
+      towOff: info.towOff, towOn: info.towOn,
+      offPlus: plus(offIso), onPlus: plus(onIso),
+      sortKey: offIso || onIso,
+      done: !!(endD && !isNaN(endD) && endD <= now),
+    });
+  });
+  out.sort((a, b) => a.airline.localeCompare(b.airline) || a.sortKey.localeCompare(b.sortKey));
+  return out;
+}
+
+function openTowsModal() {
+  if (!briefingData) { setStatus('error', 'Refresh a briefing first to see planned tows.'); return; }
+  _towsList = buildTowList();
+  renderTowsModal();
+  document.getElementById('towsModal').style.display = 'flex';
+}
+function closeTowsModal() { document.getElementById('towsModal').style.display = 'none'; }
+
+function _towVisible() {
+  const hide = document.getElementById('towsHideDone')?.checked;
+  return _towsList.filter(t => !(hide && t.done));
+}
+
+function renderTowsModal() {
+  const body = document.getElementById('towsBody');
+  if (!body) return;
+  const vis = _towVisible();
+  if (!vis.length) {
+    body.innerHTML = `<p style="font-size:.82rem;color:var(--text-3);padding:12px 4px">No planned tows found${_towsList.length ? ' (completed tows are hidden)' : ''}.</p>`;
+    return;
+  }
+  const groups = new Map();
+  vis.forEach(t => { if (!groups.has(t.iata)) groups.set(t.iata, []); groups.get(t.iata).push(t); });
+  let html = '';
+  groups.forEach((rows, iata) => {
+    const sel = rows.filter(t => _towsChecked[t.key] !== false).length;
+    const allOn = sel === rows.length;
+    html += `<div class="tow-air">
+      <div class="tow-air-hd">
+        <input type="checkbox" ${allOn ? 'checked' : ''} onchange="towToggleAirline('${iata}',this.checked)" title="Select all ${escapeHtml(rows[0].airline)} tows">
+        <span>${escapeHtml(rows[0].airline)}</span><span class="tow-n">${sel} of ${rows.length} selected</span>
+        <span style="flex:1"></span>
+        <button class="btn" style="background:var(--purple);padding:5px 10px;font-size:.7rem" ${sel ? '' : 'disabled'} onclick="copyTowEmail('${iata}',this)">📋 Copy email</button>
+      </div>
+      <table class="tow-tbl"><thead><tr><th></th><th>Arr</th><th>Dep</th><th>From</th><th>Tow Off</th><th>Idle</th><th>Tow On</th><th>To</th></tr></thead><tbody>`;
+    rows.forEach(t => {
+      const i = _towsList.indexOf(t);
+      html += `<tr class="${t.done ? 'tow-done' : ''}">
+        <td><input type="checkbox" ${_towsChecked[t.key] !== false ? 'checked' : ''} onchange="towToggle(${i},this.checked)"></td>
+        <td>${escapeHtml(t.arrFlight || '—')}</td><td>${escapeHtml(t.depFlight || '—')}</td>
+        <td>${escapeHtml(t.arrStand)}</td><td><b>${escapeHtml(t.towOff)}${t.offPlus}</b></td>
+        <td>${escapeHtml(t.idleStand)}</td><td><b>${escapeHtml(t.towOn)}${t.onPlus}</b></td>
+        <td>${escapeHtml(t.depStand)}</td></tr>`;
+    });
+    html += `</tbody></table></div>`;
+  });
+  body.innerHTML = html;
+}
+
+function towToggle(i, on) { const t = _towsList[i]; if (t) _towsChecked[t.key] = on; renderTowsModal(); }
+function towToggleAirline(iata, on) {
+  _towVisible().filter(t => t.iata === iata).forEach(t => { _towsChecked[t.key] = on; });
+  renderTowsModal();
+}
+
+function copyTowEmail(iata, btnEl) {
+  const rows = _towVisible().filter(t => t.iata === iata && _towsChecked[t.key] !== false);
+  if (!rows.length) return;
+  const cfg = TRAFFIC_CFG;
+  const airline = rows[0].airline;
+  const dk     = document.getElementById('dateFrom')?.value || briefingData.dateFrom;
+  const dkTo   = document.getElementById('dateTo')?.value   || dk;
+  const dateLong = dk !== dkTo ? `${fmtDateLong(dk)} – ${fmtDateLong(dkTo)}` : fmtDateLong(dk);
+  const now    = new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:true});
+  const S = 'font-family:Arial,sans-serif;font-size:12px;';
+  const hdrTd = (txt) => `<td bgcolor="${cfg.headBg}" style="${S}padding:4px 8px;font-size:10px;font-weight:700;color:${cfg.accentDk};text-transform:uppercase;letter-spacing:.05em;background:${cfg.headBg};border-bottom:2px solid ${cfg.accent}">${txt}</td>`;
+  let body = '';
+  rows.forEach((t, i) => {
+    const bg = i % 2 === 0 ? '#ffffff' : cfg.altBg;
+    body += `<tr bgcolor="${bg}" style="background:${bg}">
+      <td style="${S}padding:4px 8px;font-weight:700;color:#222">${escapeHtml(t.arrFlight || '—')}</td>
+      <td style="${S}padding:4px 8px;font-weight:700;color:#222">${escapeHtml(t.depFlight || '—')}</td>
+      <td style="${S}padding:4px 8px;color:#555">${escapeHtml(t.arrStand)}</td>
+      <td style="${S}padding:4px 8px;font-family:'Courier New',monospace;color:${cfg.accentDk};font-weight:700">${escapeHtml(t.towOff)}${t.offPlus}</td>
+      <td style="${S}padding:4px 8px;color:#555">${escapeHtml(t.idleStand)}</td>
+      <td style="${S}padding:4px 8px;font-family:'Courier New',monospace;color:#1A7A5E;font-weight:700">${escapeHtml(t.towOn)}${t.onPlus}</td>
+      <td style="${S}padding:4px 8px;color:#555;font-weight:700">${escapeHtml(t.depStand)}</td>
+    </tr>`;
+  });
+  const fullHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"></head>
+<body style="margin:0;padding:10px;background:#F0F0F0;font-family:Arial,sans-serif">
+<table cellpadding="0" cellspacing="0" border="0" width="560" style="max-width:560px;background:#fff;border-collapse:collapse;border:1px solid #E0E0E0">
+  <tr><td bgcolor="${cfg.headBg}" style="background:${cfg.headBg};padding:6px 12px 5px">
+    <table cellpadding="0" cellspacing="0" border="0"><tr><td style="font-family:Arial,sans-serif;font-size:17px;font-weight:900;color:${cfg.accentDk};letter-spacing:.04em">DFW</td></tr>
+    <tr><td style="font-family:Arial,sans-serif;font-size:13px;font-weight:700;color:#333;padding-top:1px">${escapeHtml(airline)} — Planned Tows</td></tr>
+    <tr><td style="font-family:Arial,sans-serif;font-size:11px;color:#888;padding-top:1px">${dateLong}</td></tr></table>
+  </td></tr>
+  <tr><td bgcolor="${cfg.accent}" style="background:${cfg.accent};font-size:1px;line-height:3px" height="3">&nbsp;</td></tr>
+  <tr><td style="padding:8px 10px">
+    <table cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;font-family:Arial,sans-serif">
+      <tr>${hdrTd('Arr')}${hdrTd('Dep')}${hdrTd('From')}${hdrTd('Tow Off')}${hdrTd('Idle')}${hdrTd('Tow On')}${hdrTd('To')}</tr>
+      ${body}
+    </table>
+  </td></tr>
+  <tr><td bgcolor="#F9F9F9" style="background:#F9F9F9;border-top:1px solid #EEE;padding:4px 12px;font-size:9px;color:#AAA;font-family:Arial,sans-serif">DFW Terminal D · Generated ${now}</td></tr>
+</table>
+</body></html>`;
+  copyEmailHtml(fullHtml, null, btnEl, '📋 Copy email');
+}
 
 // ── SEESAY ────────────────────────────────────────────────────────────────────
 // ── BUS NEEDED ────────────────────────────────────────────────────────────────
