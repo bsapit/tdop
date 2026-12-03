@@ -5369,6 +5369,8 @@ function buildTowList() {
       // Tow times come from the standard (minutes after block-in / before
       // departure by airline), not from the planned times in the feed.
       towOff: stdOff, towOn: stdOn,
+      offText: mins ? `${mins} minutes after block in` : '—',
+      onText:  mins ? `${mins} minutes before departure` : '—',
       offPlus: '', onPlus: '',
       sortKey: offD ? String(offD.getTime()).padStart(15, '0') : '~',
       done: !!(endD && !isNaN(endD) && endD <= now),
@@ -5412,26 +5414,19 @@ function renderTowsModal() {
         <span style="flex:1"></span>
         <button class="btn" style="background:var(--purple);padding:5px 10px;font-size:.7rem" ${sel ? '' : 'disabled'} onclick="copyTowEmail('${iata}',this)">📋 Copy email</button>
       </div>
-      <table class="tow-tbl"><thead><tr><th></th><th>Arr</th><th>Dep</th><th>From</th><th>Tow Off</th><th>Idle</th><th>Tow On</th><th>To</th><th>Basis</th></tr></thead><tbody>`;
+      <table class="tow-tbl"><thead><tr><th></th><th>Arr</th><th>Dep</th><th>From</th><th>Tow Off</th><th>Idle</th><th>Tow On</th><th>To</th></tr></thead><tbody>`;
     rows.forEach(t => {
       const i = _towsList.indexOf(t);
       html += `<tr class="${t.done ? 'tow-done' : ''}">
         <td><input type="checkbox" ${_towsChecked[t.key] !== false ? 'checked' : ''} onchange="towToggle(${i},this.checked)"></td>
         <td>${escapeHtml(t.arrFlight || '—')}</td><td>${escapeHtml(t.depFlight || '—')}</td>
-        <td>${escapeHtml(t.arrStand)}</td><td><b>${escapeHtml(t.towOff || '—')}</b></td>
-        <td>${escapeHtml(t.idleStand)}</td><td><b>${escapeHtml(t.towOn || '—')}</b></td>
-        <td>${escapeHtml(t.depStand)}</td>
-        <td style="font-size:.7rem;white-space:nowrap">${_towStdCell(t)}</td></tr>`;
+        <td>${escapeHtml(t.arrStand)}</td><td><b>${escapeHtml(t.offText)}</b></td>
+        <td>${escapeHtml(t.idleStand)}</td><td><b>${escapeHtml(t.onText)}</b></td>
+        <td>${escapeHtml(t.depStand)}</td></tr>`;
     });
     html += `</tbody></table></div>`;
   });
   body.innerHTML = html;
-}
-
-function _towStdCell(t) {
-  if (!t.cls) return '<span style="color:var(--text-3)">—</span>';
-  const label = t.cls === 'A380' ? 'A380' : t.cls === 'WB' ? 'Widebody' : 'Narrowbody';
-  return `<b>${label}</b><br>${t.mins} min`;
 }
 
 function towToggle(i, on) { const t = _towsList[i]; if (t) _towsChecked[t.key] = on; renderTowsModal(); }
@@ -5458,16 +5453,15 @@ function copyTowEmail(iata, btnEl) {
       <td style="${S}padding:4px 8px;font-weight:700;color:#222">${escapeHtml(t.arrFlight || '—')}</td>
       <td style="${S}padding:4px 8px;font-weight:700;color:#222">${escapeHtml(t.depFlight || '—')}</td>
       <td style="${S}padding:4px 8px;color:#555">${escapeHtml(t.arrStand)}</td>
-      <td style="${S}padding:4px 8px;font-family:'Courier New',monospace;color:${cfg.accentDk};font-weight:700">${escapeHtml(t.towOff || '—')}</td>
+      <td style="${S}padding:4px 8px;font-family:'Courier New',monospace;color:${cfg.accentDk};font-weight:700">${escapeHtml(t.offText)}</td>
       <td style="${S}padding:4px 8px;color:#555">${escapeHtml(t.idleStand)}</td>
-      <td style="${S}padding:4px 8px;font-family:'Courier New',monospace;color:#1A7A5E;font-weight:700">${escapeHtml(t.towOn || '—')}</td>
+      <td style="${S}padding:4px 8px;font-family:'Courier New',monospace;color:#1A7A5E;font-weight:700">${escapeHtml(t.onText)}</td>
       <td style="${S}padding:4px 8px;color:#555;font-weight:700">${escapeHtml(t.depStand)}</td>
-      <td style="${S}padding:4px 8px;font-size:11px;color:#555;white-space:nowrap">${t.cls ? `${t.cls === 'A380' ? 'A380' : t.cls === 'WB' ? 'Widebody' : 'Narrowbody'}<br>${t.mins} min` : '—'}</td>
     </tr>`;
   });
   const fullHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"></head>
 <body style="margin:0;padding:10px;background:#F0F0F0;font-family:Arial,sans-serif">
-<table cellpadding="0" cellspacing="0" border="0" width="660" style="max-width:660px;background:#fff;border-collapse:collapse;border:1px solid #E0E0E0">
+<table cellpadding="0" cellspacing="0" border="0" width="560" style="max-width:560px;background:#fff;border-collapse:collapse;border:1px solid #E0E0E0">
   <tr><td bgcolor="${cfg.headBg}" style="background:${cfg.headBg};padding:6px 12px 5px">
     <table cellpadding="0" cellspacing="0" border="0"><tr><td style="font-family:Arial,sans-serif;font-size:17px;font-weight:900;color:${cfg.accentDk};letter-spacing:.04em">DFW</td></tr>
     <tr><td style="font-family:Arial,sans-serif;font-size:13px;font-weight:700;color:#333;padding-top:1px">${escapeHtml(airline)} — Planned Tows</td></tr>
@@ -5476,13 +5470,9 @@ function copyTowEmail(iata, btnEl) {
   <tr><td bgcolor="${cfg.accent}" style="background:${cfg.accent};font-size:1px;line-height:3px" height="3">&nbsp;</td></tr>
   <tr><td style="padding:8px 10px">
     <table cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;font-family:Arial,sans-serif">
-      <tr>${hdrTd('Arr')}${hdrTd('Dep')}${hdrTd('From')}${hdrTd('Tow Off')}${hdrTd('Idle')}${hdrTd('Tow On')}${hdrTd('To')}${hdrTd('Basis')}</tr>
+      <tr>${hdrTd('Arr')}${hdrTd('Dep')}${hdrTd('From')}${hdrTd('Tow Off')}${hdrTd('Idle')}${hdrTd('Tow On')}${hdrTd('To')}</tr>
       ${body}
     </table>
-  </td></tr>
-  <tr><td style="padding:2px 10px 8px;font-family:Arial,sans-serif;font-size:11px;color:#555;line-height:1.5">
-    <b>Standard tow timing:</b> tow off is the Basis minutes after block-in; tow on is the Basis minutes before departure.<br>
-    A380 (QF7/QF8): 120 min &nbsp;|&nbsp; Widebody: 90 min &nbsp;|&nbsp; Narrowbody: 45 min
   </td></tr>
   <tr><td bgcolor="#F9F9F9" style="background:#F9F9F9;border-top:1px solid #EEE;padding:4px 12px;font-size:9px;color:#AAA;font-family:Arial,sans-serif">DFW Terminal D · Generated ${now}</td></tr>
 </table>
