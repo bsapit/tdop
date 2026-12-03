@@ -593,12 +593,6 @@ tr.canceled td.cell-intl{color:var(--red) !important}
     <label style="font-size:.78rem;color:var(--text-2);display:flex;align-items:center;gap:6px;margin-bottom:10px;cursor:pointer">
       <input type="checkbox" id="towsHideDone" checked onchange="renderTowsModal()"> Hide tows already completed (tow-on time passed)
     </label>
-    <div style="font-size:.74rem;color:var(--text-2);background:var(--surface-alt);border:1px solid var(--border);border-radius:6px;padding:7px 10px;margin-bottom:10px;line-height:1.5">
-      <b>Standard tow timing</b> &mdash; tow off = minutes after block-in; tow on = minutes before departure.<br>
-      <b>A380 (QF7/QF8): 120 min</b><br>
-      <b>Widebody: 90 min</b> &mdash; JL, KE, EK, QR, CX, BR, TK, RJ, AY, LH, AF, IB, QF (not QF7/QF8)<br>
-      <b>Narrowbody: 45 min</b> &mdash; Y4, F9, AV, AM, SY, VB, B6, AC, MX, XP
-    </div>
     <div id="towsBody" style="overflow-y:auto;flex:1;min-height:80px"></div>
     <div class="modal-actions">
       <button class="btn" style="background:var(--text-3)" onclick="closeTowsModal()">Close</button>
