@@ -319,6 +319,7 @@ tr.canceled td.cell-intl{color:var(--red) !important}
         <button id="btnTraffic" onclick="exportTrafficWindow()" disabled>Traffic</button>
         <button id="btnF9Rons" onclick="exportF9Rons()" disabled>F9 RONs</button>
         <button id="btnSunCountryAM" onclick="exportSunCountryAM()" disabled>Sun Country AM Lineup</button>
+        <button id="btnTowList" onclick="exportTowList()" disabled title="Planned tow-off / tow-on times to Airfield Operations">Tow List</button>
         <button onclick="window.open('NightBrief.html','_blank')" title="Open NightBrief">NightBrief</button>
         <button onclick="window.open('https://ambriefing.netlify.app','_blank','noopener')" title="Open AM Briefing">AM Briefing</button>
       </div>
@@ -1939,7 +1940,7 @@ async function silentRefresh() {
 
     // Re-enable export buttons
     ['btnEmail','btnHSOps','btnLFOps','btnTraffic',
-     'btnIntlOps','btnF9Rons','btnSunCountryAM','btnBusBoard'].forEach(id => {
+     'btnIntlOps','btnF9Rons','btnSunCountryAM','btnTowList','btnBusBoard'].forEach(id => {
       const b = document.getElementById(id);
       if (b) b.disabled = false;
     });
@@ -2179,6 +2180,7 @@ async function loadOps() {
   document.getElementById('btnIntlOps').disabled = true;
   document.getElementById('btnF9Rons').disabled = true;
   document.getElementById('btnSunCountryAM').disabled = true;
+  const _tlBtn = document.getElementById('btnTowList'); if (_tlBtn) _tlBtn.disabled = true;
   const _bbBtn = document.getElementById('btnBusBoard'); if (_bbBtn) _bbBtn.disabled = true;
   setStatus('loading', `Fetching Stand & Gate data for ${dateFrom} ${timeFrom} – ${dateTo} ${timeTo}…`);
 
@@ -2272,6 +2274,7 @@ async function loadOps() {
     document.getElementById('btnIntlOps').disabled = false;
     document.getElementById('btnF9Rons').disabled = false;
     document.getElementById('btnSunCountryAM').disabled = false;
+    const tlBtn = document.getElementById('btnTowList'); if (tlBtn) tlBtn.disabled = false;
     const bbBtn = document.getElementById('btnBusBoard'); if (bbBtn) bbBtn.disabled = false;
     // Publish to BusBoard after every successful pull (manual, startup, or Load) —
     // the 5-minute auto-refresh publishes too.
@@ -4321,8 +4324,10 @@ const MAILTO_LISTS = {
   f9Rons:  'brian.williams@menziesaviation.com;brittany.mitchell@flyfrontier.com;bryan.ray@flyfrontier.com;christopher.pena@menziesaviation.com;David.Barnett@menziesaviation.com;destiney.mendez@menziesaviation.com;dfwf9ops@outlook.com;Farris.Teas@menziesaviation.com;felicia.crawford@flyfrontier.com;kim.davis@menziesaviation.com;luis.torres1@menziesaviation.com;marwa.elsherbiny@menziesaviation.com;meagan.mcdade@menziesaviation.com',
   sunCountryAM: 'Amber.palacios@menziesaviation.com;gail.hill@menziesaviation.com;randall.mulvey@suncountry.com;dfwops@suncountry.com;Tdaisia.Watkins@menziesaviation.com;wanda.bell@menziesaviation.com',
 };
+MAILTO_LISTS.towList = 'aom@dfwairport.com';
 const MAILTO_CC = {
   sunCountryAM: 'iocgatecoordinators@dfwairport.com',
+  towList: 'iocgatecoordinators@dfwairport.com',
 };
 
 function openMailto(listKey, subject) {
@@ -5363,6 +5368,8 @@ function buildTowList() {
       // Tow times come from the standard (minutes after block-in / before
       // departure by airline), not from the planned times in the feed.
       towOff: stdOff, towOn: stdOn,
+      planOff: info.towOff + plus(offIso), planOn: info.towOn + plus(onIso),
+      planKey: offIso || onIso,
       offText: mins ? `${mins} minutes after block in` : '—',
       onText:  mins ? `${mins} minutes before departure` : '—',
       offPlus: '', onPlus: '',
@@ -5472,6 +5479,62 @@ function copyTowEmail(iata, btnEl) {
 </table>
 </body></html>`;
   copyEmailHtml(fullHtml, null, btnEl, '📋 Copy email');
+}
+
+// ── TOW LIST → AIRFIELD OPERATIONS ──────────────────────────────────────────
+// All planned tows in the current briefing with the actual planned tow-off /
+// tow-on times from the schedule feed. Copies a formatted table to the
+// clipboard and opens a mailto to AOM (cc IOC Gate Coordinators); paste the
+// table into the body.
+function exportTowList() {
+  if (!briefingData) return;
+  const rows = buildTowList().sort((a, b) => (a.planKey || '~').localeCompare(b.planKey || '~'));
+  if (!rows.length) { alert('No planned tows found in this briefing.'); return; }
+
+  const cfg = TRAFFIC_CFG;
+  const dk  = briefingData.dateFrom;
+  const _d = new Date(dk + 'T12:00:00');
+  const dLong = `${String(_d.getDate()).padStart(2, '0')} ${_d.toLocaleString('en-US', { month: 'long' })} ${_d.getFullYear()}`;
+  const subject = `Tow Times - ${dLong}`;
+  const dateHeading = fmtDateLong(dk);
+  const now = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+  const S = 'font-family:Arial,sans-serif;font-size:12px;';
+  const hdrTd = (txt) => `<td bgcolor="${cfg.headBg}" style="${S}padding:4px 8px;font-size:10px;font-weight:700;color:${cfg.accentDk};text-transform:uppercase;letter-spacing:.05em;background:${cfg.headBg};border-bottom:2px solid ${cfg.accent}">${txt}</td>`;
+  let body = '';
+  rows.forEach((t, i) => {
+    const bg = i % 2 === 0 ? '#ffffff' : cfg.altBg;
+    body += `<tr bgcolor="${bg}" style="background:${bg}">
+      <td style="${S}padding:4px 8px;color:#222">${escapeHtml(t.airline)}</td>
+      <td style="${S}padding:4px 8px;font-weight:700;color:#222">${escapeHtml(t.arrFlight || '—')}</td>
+      <td style="${S}padding:4px 8px;font-weight:700;color:#222">${escapeHtml(t.depFlight || '—')}</td>
+      <td style="${S}padding:4px 8px;color:#555">${escapeHtml(t.arrStand)}</td>
+      <td style="${S}padding:4px 8px;font-family:'Courier New',monospace;color:${cfg.accentDk};font-weight:700;white-space:nowrap">${escapeHtml(t.planOff)}</td>
+      <td style="${S}padding:4px 8px;color:#555">${escapeHtml(t.idleStand)}</td>
+      <td style="${S}padding:4px 8px;font-family:'Courier New',monospace;color:#1A7A5E;font-weight:700;white-space:nowrap">${escapeHtml(t.planOn)}</td>
+      <td style="${S}padding:4px 8px;color:#555;font-weight:700">${escapeHtml(t.depStand)}</td>
+    </tr>`;
+  });
+  const fullHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"></head>
+<body style="margin:0;padding:10px;background:#F0F0F0;font-family:Arial,sans-serif">
+<table cellpadding="0" cellspacing="0" border="0" width="640" style="max-width:640px;background:#fff;border-collapse:collapse;border:1px solid #E0E0E0">
+  <tr><td bgcolor="${cfg.headBg}" style="background:${cfg.headBg};padding:6px 12px 5px">
+    <table cellpadding="0" cellspacing="0" border="0"><tr><td style="font-family:Arial,sans-serif;font-size:17px;font-weight:900;color:${cfg.accentDk};letter-spacing:.04em">DFW</td></tr>
+    <tr><td style="font-family:Arial,sans-serif;font-size:13px;font-weight:700;color:#333;padding-top:1px">Tow Times</td></tr>
+    <tr><td style="font-family:Arial,sans-serif;font-size:11px;color:#888;padding-top:1px">${dateHeading}</td></tr></table>
+  </td></tr>
+  <tr><td bgcolor="${cfg.accent}" style="background:${cfg.accent};font-size:1px;line-height:3px" height="3">&nbsp;</td></tr>
+  <tr><td style="padding:8px 10px">
+    <table cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;font-family:Arial,sans-serif">
+      <tr>${hdrTd('Airline')}${hdrTd('Arr')}${hdrTd('Dep')}${hdrTd('From')}${hdrTd('Tow Off')}${hdrTd('Idle')}${hdrTd('Tow On')}${hdrTd('To')}</tr>
+      ${body}
+    </table>
+  </td></tr>
+  <tr><td bgcolor="#F9F9F9" style="background:#F9F9F9;border-top:1px solid #EEE;padding:4px 12px;font-size:9px;color:#AAA;font-family:Arial,sans-serif">DFW Terminal D · Generated ${now}</td></tr>
+</table>
+</body></html>`;
+
+  copyEmailHtml(fullHtml, 'btnTowList', null, 'Tow List');
+  openMailto('towList', subject);
 }
 
 // ── SEESAY ────────────────────────────────────────────────────────────────────
