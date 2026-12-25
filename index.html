@@ -588,14 +588,19 @@ tr.canceled td.cell-intl{color:var(--red) !important}
 
 <!-- ── TOWS MODAL ── -->
 <div class="modal-backdrop" id="towsModal" style="display:none" onclick="if(event.target===this)closeTowsModal()">
-  <div class="modal-box" style="width:720px;max-width:96vw;max-height:88vh;display:flex;flex-direction:column">
+  <div class="modal-box" style="width:760px;max-width:96vw;max-height:88vh;display:flex;flex-direction:column">
     <h3>🚜 Planned Tows</h3>
-    <p style="font-size:.78rem;color:var(--text-2);margin-bottom:8px">Tick the tows to include, then copy one email per airline and paste it into your message to that ground handler.</p>
+    <div style="display:flex;gap:6px;margin-bottom:10px">
+      <button class="btn" id="towsTabAll" style="padding:5px 12px;font-size:.74rem" onclick="setTowsView('all')">All tows</button>
+      <button class="btn" id="towsTabAir" style="padding:5px 12px;font-size:.74rem" onclick="setTowsView('airline')">By airline (ground handlers)</button>
+    </div>
+    <p id="towsIntro" style="font-size:.78rem;color:var(--text-2);margin-bottom:8px"></p>
     <label style="font-size:.78rem;color:var(--text-2);display:flex;align-items:center;gap:6px;margin-bottom:10px;cursor:pointer">
-      <input type="checkbox" id="towsHideDone" checked onchange="renderTowsModal()"> Hide tows already completed (tow-on time passed)
+      <input type="checkbox" id="towsHideDone" onchange="renderTowsModal()"> Hide tows already completed (tow-on time passed)
     </label>
     <div id="towsBody" style="overflow-y:auto;flex:1;min-height:80px"></div>
     <div class="modal-actions">
+      <button class="btn" id="btnTowsSend" style="background:var(--purple)" onclick="sendTowsToAirfield()">✉ Send to Airfield Ops</button>
       <button class="btn" style="background:var(--text-3)" onclick="closeTowsModal()">Close</button>
     </div>
   </div>
@@ -789,7 +794,12 @@ const INTL_TEAMS_URL = 'https://prod-07.usgovtexas.logic.azure.us:443/workflows/
 const SEESAY_TEAMS_URL = 'https://defaultb8b2085ab3c4408fab3e40ab7c8fa58.e.environment.api.gov.powerplatform.microsoft.us:443/powerautomate/automations/direct/cu/22/workflows/40db44d74a254d78abd04a6eb73a92c8/triggers/manual/paths/invoke?api-version=1';
 
 // Set today as default date
-const _today = new Date().toISOString().substring(0,10);
+function _localDateStr(d) {
+  d = d || new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+const _today = _localDateStr();
 function _addDays(dateStr, n){
   const d = new Date(dateStr + 'T12:00:00');
   d.setDate(d.getDate() + n);
@@ -797,9 +807,9 @@ function _addDays(dateStr, n){
 }
 const _tomorrow = _addDays(_today, 1);
 document.getElementById('dateFrom').value   = _today;
-document.getElementById('dateTo').value     = _tomorrow;
+document.getElementById('dateTo').value     = _today;
 document.getElementById('timeFrom').value   = '04:30';
-document.getElementById('timeTo').value     = '02:00';
+document.getElementById('timeTo').value     = '23:59';
 
 const NAMES = {
   AA:'American', UA:'United', DL:'Delta', AS:'Alaska', B6:'JetBlue',
@@ -1602,9 +1612,9 @@ async function kvApplyState(state) {
   if (!state || !state.dateFrom) return;
   _kvLastSavedAt = state.savedAt || null;
   document.getElementById('dateFrom').value = state.dateFrom;
-  document.getElementById('dateTo').value   = state.dateTo   || _addDays(state.dateFrom, 1);
+  document.getElementById('dateTo').value   = state.dateTo   || state.dateFrom;
   document.getElementById('timeFrom').value = state.timeFrom || '04:30';
-  document.getElementById('timeTo').value   = state.timeTo   || '02:00';
+  document.getElementById('timeTo').value   = state.timeTo   || '23:59';
   window._kvPendingManual = state.manualFlights || [];
   _hsDemoted = {};
   (state.demotedHardstand || []).forEach(k => { _hsDemoted[k] = Date.now(); });
@@ -1665,9 +1675,9 @@ async function nuclearClear() {
   if (el)  { el.textContent = ''; el.style.display = 'none'; }
   unlockDateSilent();
   document.getElementById('dateFrom').value = _today;
-  document.getElementById('dateTo').value   = _tomorrow;
+  document.getElementById('dateTo').value   = _today;
   document.getElementById('timeFrom').value = '04:30';
-  document.getElementById('timeTo').value   = '02:00';
+  document.getElementById('timeTo').value   = '23:59';
 
   // 5. Pull a clean briefing, then restart timers
   setStatus('loading', 'Cleared — pulling fresh briefing…');
@@ -1684,9 +1694,9 @@ let _startupState = null; // holds KV state if a saved briefing was found
 
 (async function initKV() {
   document.getElementById('timeFrom').value = '04:30';
-  document.getElementById('timeTo').value   = '02:00';
+  document.getElementById('timeTo').value   = '23:59';
   document.getElementById('dateFrom').value = _today;
-  document.getElementById('dateTo').value   = _tomorrow;
+  document.getElementById('dateTo').value   = _today;
 
   const msg = document.getElementById('startupLoadingMsg');
   if (msg) { msg.style.display = ''; msg.textContent = 'Checking for saved state…'; }
@@ -2041,11 +2051,11 @@ function scheduleNightlyReset() {
     _hsDemoted              = {};
 
     // Reset date/time fields to fresh-day defaults
-    const todayStr = new Date().toISOString().substring(0, 10);
+    const todayStr = _localDateStr();
     document.getElementById('dateFrom').value = todayStr;
-    document.getElementById('dateTo').value   = _addDays(todayStr, 1);
+    document.getElementById('dateTo').value   = todayStr;
     document.getElementById('timeFrom').value = '04:30';
-    document.getElementById('timeTo').value   = '02:00';
+    document.getElementById('timeTo').value   = '23:59';
 
     // Clear output pane and save indicator
     const out = document.getElementById('out');
@@ -5315,6 +5325,14 @@ function _fmtWall(d, dk) {
   return `${p(d.getHours())}:${p(d.getMinutes())}${(dk && day > dk) ? ' (+1)' : ''}`;
 }
 
+// Only tows whose tow-off or tow-on falls on the date(s) pulled.
+function _towsInPulledDates(list) {
+  const dF = document.getElementById('dateFrom')?.value || briefingData?.dateFrom || '';
+  const dT = document.getElementById('dateTo')?.value   || dF;
+  const inRange = d => d && d >= dF && d <= dT;
+  return list.filter(t => inRange(t.offDate) || inRange(t.onDate));
+}
+
 function buildTowList() {
   if (!briefingData) return [];
   const inBriefing = new Set();
@@ -5370,6 +5388,8 @@ function buildTowList() {
       towOff: stdOff, towOn: stdOn,
       planOff: info.towOff + plus(offIso), planOn: info.towOn + plus(onIso),
       planKey: offIso || onIso,
+      offDate: offIso.slice(0, 10), onDate: onIso.slice(0, 10),
+      planDone: (() => { const e = _wallTime(onIso || offIso); return !!(e && e <= now); })(),
       offText: mins ? `${mins} minutes after block in` : '—',
       onText:  mins ? `${mins} minutes before departure` : '—',
       offPlus: '', onPlus: '',
@@ -5381,11 +5401,24 @@ function buildTowList() {
   return out;
 }
 
+let _towsView = 'all';
 function openTowsModal() {
   if (!briefingData) { setStatus('error', 'Refresh a briefing first to see planned tows.'); return; }
   _towsList = buildTowList();
-  renderTowsModal();
+  setTowsView('all');
   document.getElementById('towsModal').style.display = 'flex';
+}
+function setTowsView(v) {
+  _towsView = v;
+  const all = v === 'all';
+  document.getElementById('towsTabAll').style.background = all ? 'var(--purple)' : 'var(--text-3)';
+  document.getElementById('towsTabAir').style.background = all ? 'var(--text-3)' : 'var(--purple)';
+  document.getElementById('btnTowsSend').style.display = all ? '' : 'none';
+  document.getElementById('towsHideDone').checked = !all;   // all view lists every planned tow
+  document.getElementById('towsIntro').textContent = all
+    ? 'All planned tows for the date pulled, with the planned tow-off and tow-on times. Send to Airfield Ops opens an email to AOM — paste the copied table into the body.'
+    : 'Tick the tows to include, then copy one email per airline and paste it into your message to that ground handler.';
+  renderTowsModal();
 }
 function closeTowsModal() { document.getElementById('towsModal').style.display = 'none'; }
 
@@ -5394,7 +5427,7 @@ function _towVisible() {
   return _towsList.filter(t => !(hide && t.done));
 }
 
-function renderTowsModal() {
+function renderTowsByAirline() {
   const body = document.getElementById('towsBody');
   if (!body) return;
   const vis = _towVisible();
@@ -5428,6 +5461,41 @@ function renderTowsModal() {
     html += `</tbody></table></div>`;
   });
   body.innerHTML = html;
+}
+
+function _towsAllVisible() {
+  const hide = document.getElementById('towsHideDone')?.checked;
+  return _towsInPulledDates(_towsList)
+    .filter(t => !(hide && t.planDone))
+    .sort((a, b) => (a.planKey || '~').localeCompare(b.planKey || '~'));
+}
+
+function renderTowsAll() {
+  const body = document.getElementById('towsBody');
+  const rows = _towsAllVisible();
+  if (!rows.length) {
+    body.innerHTML = '<p style="font-size:.82rem;color:var(--text-3);padding:12px 4px">No planned tows found for the date pulled.</p>';
+    return;
+  }
+  let html = `<div style="font-size:.74rem;color:var(--text-3);margin-bottom:6px">${rows.length} planned tow${rows.length === 1 ? '' : 's'}</div>
+    <div class="tow-air"><table class="tow-tbl"><thead><tr><th>Airline</th><th>Arr</th><th>Dep</th><th>From</th><th>Tow Off</th><th>Idle</th><th>Tow On</th><th>To</th></tr></thead><tbody>`;
+  rows.forEach(t => {
+    html += `<tr class="${t.planDone ? 'tow-done' : ''}">
+      <td style="font-family:inherit">${escapeHtml(t.airline)}</td>
+      <td>${escapeHtml(t.arrFlight || '—')}</td><td>${escapeHtml(t.depFlight || '—')}</td>
+      <td>${escapeHtml(t.arrStand)}</td><td><b>${escapeHtml(t.planOff)}</b></td>
+      <td>${escapeHtml(t.idleStand)}</td><td><b>${escapeHtml(t.planOn)}</b></td>
+      <td>${escapeHtml(t.depStand)}</td></tr>`;
+  });
+  body.innerHTML = html + '</tbody></table></div>';
+}
+
+function renderTowsModal() { return _towsView === 'all' ? renderTowsAll() : renderTowsByAirline(); }
+
+function sendTowsToAirfield() {
+  const rows = _towsAllVisible();
+  if (!rows.length) { alert('No planned tows to send for the date pulled.'); return; }
+  exportTowList(rows);
 }
 
 function towToggle(i, on) { const t = _towsList[i]; if (t) _towsChecked[t.key] = on; renderTowsModal(); }
@@ -5486,16 +5554,17 @@ function copyTowEmail(iata, btnEl) {
 // tow-on times from the schedule feed. Copies a formatted table to the
 // clipboard and opens a mailto to AOM (cc IOC Gate Coordinators); paste the
 // table into the body.
-function exportTowList() {
+function exportTowList(rowsOverride) {
   if (!briefingData) return;
-  const rows = buildTowList().sort((a, b) => (a.planKey || '~').localeCompare(b.planKey || '~'));
-  if (!rows.length) { alert('No planned tows found in this briefing.'); return; }
+  const rows = (Array.isArray(rowsOverride) ? rowsOverride : _towsInPulledDates(buildTowList()))
+    .slice().sort((a, b) => (a.planKey || '~').localeCompare(b.planKey || '~'));
+  if (!rows.length) { alert('No planned tows found for the date pulled.'); return; }
 
   const cfg = TRAFFIC_CFG;
   const dk  = briefingData.dateFrom;
   const _d = new Date(dk + 'T12:00:00');
   const dLong = `${String(_d.getDate()).padStart(2, '0')} ${_d.toLocaleString('en-US', { month: 'long' })} ${_d.getFullYear()}`;
-  const subject = `Tow Times - ${dLong}`;
+  const subject = `Planned Tows - ${dLong}`;
   const dateHeading = fmtDateLong(dk);
   const now = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
   const S = 'font-family:Arial,sans-serif;font-size:12px;';
@@ -5519,7 +5588,7 @@ function exportTowList() {
 <table cellpadding="0" cellspacing="0" border="0" width="640" style="max-width:640px;background:#fff;border-collapse:collapse;border:1px solid #E0E0E0">
   <tr><td bgcolor="${cfg.headBg}" style="background:${cfg.headBg};padding:6px 12px 5px">
     <table cellpadding="0" cellspacing="0" border="0"><tr><td style="font-family:Arial,sans-serif;font-size:17px;font-weight:900;color:${cfg.accentDk};letter-spacing:.04em">DFW</td></tr>
-    <tr><td style="font-family:Arial,sans-serif;font-size:13px;font-weight:700;color:#333;padding-top:1px">Tow Times</td></tr>
+    <tr><td style="font-family:Arial,sans-serif;font-size:13px;font-weight:700;color:#333;padding-top:1px">Planned Tows</td></tr>
     <tr><td style="font-family:Arial,sans-serif;font-size:11px;color:#888;padding-top:1px">${dateHeading}</td></tr></table>
   </td></tr>
   <tr><td bgcolor="${cfg.accent}" style="background:${cfg.accent};font-size:1px;line-height:3px" height="3">&nbsp;</td></tr>
