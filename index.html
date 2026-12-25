@@ -5325,12 +5325,10 @@ function _fmtWall(d, dk) {
   return `${p(d.getHours())}:${p(d.getMinutes())}${(dk && day > dk) ? ' (+1)' : ''}`;
 }
 
-// Only tows whose tow-off or tow-on falls on the date(s) pulled.
+// Only tows that start (tow-off) on the date in the From box of the date bar.
 function _towsInPulledDates(list) {
   const dF = document.getElementById('dateFrom')?.value || briefingData?.dateFrom || '';
-  const dT = document.getElementById('dateTo')?.value   || dF;
-  const inRange = d => d && d >= dF && d <= dT;
-  return list.filter(t => inRange(t.offDate) || inRange(t.onDate));
+  return list.filter(t => (t.offDate || t.onDate) === dF);
 }
 
 function buildTowList() {
@@ -5416,7 +5414,7 @@ function setTowsView(v) {
   document.getElementById('btnTowsSend').style.display = all ? '' : 'none';
   document.getElementById('towsHideDone').checked = !all;   // all view lists every planned tow
   document.getElementById('towsIntro').textContent = all
-    ? 'All planned tows for the date pulled, with the planned tow-off and tow-on times. Send to Airfield Ops opens an email to AOM — paste the copied table into the body.'
+    ? 'All planned tows for the date in the date bar, with the planned tow-off and tow-on times. Send to Airfield Ops opens an email to AOM — paste the copied table into the body.'
     : 'Tick the tows to include, then copy one email per airline and paste it into your message to that ground handler.';
   renderTowsModal();
 }
